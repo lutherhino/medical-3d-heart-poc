@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Herzanatomie in 3D</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      color: #eef4f7;
+      background: #10191f;
+      --muted: #afc0c9;
+      --line: #364750;
+      --accent: #84dfd4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(19rem, 29vw, 26rem);
+      height: 100%;
+    }
+    .viewer {
+      position: relative;
+      display: grid;
+      min-height: 0;
+      min-width: 0;
+      background: radial-gradient(ellipse at 50% 49%, #293842, #10191f 73%);
+    }
+    #scene { position: absolute; inset: 0; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    .viewer header {
+      position: absolute;
+      inset: clamp(.85rem, 3vw, 2.5rem) 1rem auto clamp(1rem, 4vw, 3.5rem);
+      pointer-events: none;
+    }
+    h1 { margin: 0 0 .45rem; font-size: clamp(1.2rem, 2.8vw, 2.4rem); letter-spacing: -.035em; }
+    .viewer p, footer, .hint { margin: 0; color: var(--muted); font-size: .86rem; }
+    .instructions { align-self: end; justify-self: center; padding: 1rem; text-align: center; pointer-events: none; }
+    aside {
+      overflow: auto;
+      min-height: 0;
+      background: #162229;
+      border-left: 1px solid var(--line);
+      padding: clamp(1rem, 2.8vw, 2rem);
+      display: flex;
+      flex-direction: column;
+      gap: 1.4rem;
+    }
+    h2 { margin: 0 0 .7rem; font-size: 1.16rem; }
+    .frequency { border-bottom: 1px solid var(--line); padding-bottom: 1.4rem; }
+    .frequency-row { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; }
+    label { font-weight: 650; }
+    output { color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    input { accent-color: var(--accent); width: 100%; margin: .9rem 0 .4rem; }
+    .choices { display: flex; flex-wrap: wrap; gap: .5rem; }
+    button {
+      font: inherit;
+      font-size: .88rem;
+      color: inherit;
+      border: 1px solid var(--line);
+      border-radius: .45rem;
+      background: #1d2c34;
+      padding: .5rem .75rem;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button[aria-pressed="true"] { border-color: var(--accent); background: #24413f; color: #d3fff9; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    #details { min-height: 5.3rem; padding-left: .9rem; border-left: 2px solid var(--accent); }
+    #details h3 { margin: 0 0 .45rem; font-size: 1.07rem; }
+    #details p { margin: 0; color: #d1dce2; line-height: 1.58; }
+    footer { margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--line); line-height: 1.5; }
+    a { color: inherit; text-underline-offset: .17em; }
+    @media (max-width: 740px) {
+      main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 50%) minmax(0, 1fr); }
+      aside { border-left: 0; border-top: 1px solid var(--line); gap: 1rem; }
+      .frequency { padding-bottom: .85rem; }
+      .instructions { padding: .55rem; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.180.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main>
+    <section class="viewer" aria-labelledby="viewer-title">
+      <div id="scene"></div>
+      <header>
+        <h1 id="viewer-title">Herzanatomie in 3D</h1>
+        <p id="model-status" role="status">3D-Ansicht wird geladen …</p>
+      </header>
+      <p class="instructions" id="viewer-help" hidden>Ziehen zum Drehen · Scrollen oder aufziehen zum Zoomen · Struktur antippen</p>
+    </section>
+    <aside aria-labelledby="anatomy-title">
+      <section class="frequency" aria-label="Pulsation">
+        <div class="frequency-row">
+          <label for="bpm">Herzfrequenz</label>
+          <output id="bpm-value" for="bpm" aria-live="off">72 BPM</output>
+        </div>
+        <input id="bpm" type="range" min="40" max="160" value="72" aria-valuetext="72 Schläge pro Minute" disabled>
+        <p class="hint" id="pulse-hint">Schläge pro Minute im Modell</p>
+      </section>
+      <section>
+        <h2 id="anatomy-title">Anatomie</h2>
+        <div class="choices" aria-label="Anatomische Strukturen" role="group">
+          <button type="button" data-part="aorta" aria-pressed="false">Aorta</button>
+          <button type="button" data-part="left" aria-pressed="false">Linker Ventrikel</button>
+          <button type="button" data-part="right" aria-pressed="false">Rechter Ventrikel</button>
+        </div>
+      </section>
+      <section id="details" aria-live="polite" aria-atomic="true">
+        <h3 id="part-title">Herz</h3>
+        <p id="part-text">Wähle eine Struktur. Die rechte Herzkammer pumpt Blut zur Lunge, die linke in den Körperkreislauf.</p>
+      </section>
+      <footer>
+        <a href="https://sketchfab.com/3d-models/realistic-human-heart-3f8072336ce94d18b3d0d055a1ece089">3D Model: Realistic Human Heart by neshallads</a>,
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY</a>
+      </footer>
+    </aside>
+  </main>
+  <noscript>Aktiviere JavaScript, um die 3D-Ansicht zu verwenden.</noscript>
+  <script type="module">
+    const anatomy = {
+      heart: ['Herz', 'Die rechte Herzkammer pumpt Blut zur Lunge, die linke in den Körperkreislauf. Wähle eine Struktur über die Schaltflächen.'],
+      aorta: ['Aorta', 'Die Aorta ist die Hauptschlagader. Sie leitet sauerstoffreiches Blut aus dem linken Ventrikel über die Aortenklappe in den Körperkreislauf.'],
+      left: ['Linker Ventrikel', 'Die linke Herzkammer pumpt sauerstoffreiches Blut durch die Aortenklappe in die Aorta.'],
+      right: ['Rechter Ventrikel', 'Die rechte Herzkammer pumpt sauerstoffarmes Blut über die Pulmonalklappe in die Lungenarterien.']
+    };
+    const partTitle = document.querySelector('#part-title');
+    const partText = document.querySelector('#part-text');
+    const buttons = document.querySelectorAll('[data-part]');
+    const status = document.querySelector('#model-status');
+    const help = document.querySelector('#viewer-help');
+    const bpm = document.querySelector('#bpm');
+    const bpmValue = document.querySelector('#bpm-value');
+    const pulseHint = document.querySelector('#pulse-hint');
+
+    function showPart(part) {
+      const [title, description] = anatomy[part];
+      partTitle.textContent = title;
+      partText.textContent = description;
+      for (const button of buttons) {
+        button.setAttribute('aria-pressed', String(button.dataset.part === part));
+      }
+    }
+
+    for (const button of buttons) {
+      button.addEventListener('click', () => showPart(button.dataset.part));
+    }
+    bpm.addEventListener('input', () => {
+      bpmValue.value = bpm.value + ' BPM';
+      bpm.setAttribute('aria-valuetext', bpm.value + ' Schläge pro Minute');
+    });
+
+    function partForObject(object) {
+      // For imported assets, add only aliases verified against the actual meshes.
+      for (let node = object; node; node = node.parent) {
+        if (node.userData.part) return node.userData.part;
+        const name = node.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (/^(aorta|aorticarch)(mesh)?\d*$/.test(name)) return 'aorta';
+        if (/^(leftventricle|ventricleleft|linkerventrikel)(mesh)?\d*$/.test(name)) return 'left';
+        if (/^(rightventricle|ventricleright|rechterventrikel)(mesh)?\d*$/.test(name)) return 'right';
+      }
+      return 'heart';
+    }
+
+    function createSchematic(THREE) {
+      const heart = new THREE.Group();
+      const sphere = new THREE.SphereGeometry(1, 40, 28);
+
+      function addPart(name, part, geometry, color, position, size, angle) {
+        const tissue = new THREE.MeshStandardMaterial({ color, roughness: .46 });
+        const mesh = new THREE.Mesh(geometry, tissue);
+        mesh.name = name;
+        mesh.userData.part = part;
+        mesh.position.set(...position);
+        mesh.scale.set(...size);
+        mesh.rotation.z = angle;
+        heart.add(mesh);
+      }
+
+      addPart('RightVentricle', 'right', sphere, 0x7d263a, [-.37, -.02, .10], [.55, .81, .63], .34);
+      addPart('LeftVentricle', 'left', sphere, 0xaa3e46, [.3, -.24, .24], [.62, 1.04, .72], .46);
+      addPart('Aorta', 'aorta', new THREE.CylinderGeometry(.215, .28, 1.02, 32),
+        0xbe535d, [.29, .75, .02], [1, 1, 1], -.20);
+      addPart('AorticArch', 'aorta', new THREE.TorusGeometry(.32, .19, 20, 32, Math.PI),
+        0xbe535d, [.69, 1.18, .02], [1, 1, 1], .05);
+      return heart;
+    }
+
+    async function initScene() {
+      const [THREE, { OrbitControls }, { GLTFLoader }, { DRACOLoader }] = await Promise.all([
+        import('three'),
+        import('three/addons/controls/OrbitControls.js'),
+        import('three/addons/loaders/GLTFLoader.js'),
+        import('three/addons/loaders/DRACOLoader.js')
+      ]);
+      const viewport = document.querySelector('#scene');
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(36, 1, .1, 100);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      const canvas = renderer.domElement;
+      canvas.setAttribute('aria-hidden', 'true');
+      viewport.append(canvas);
+
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      controls.enablePan = false;
+
+      scene.add(new THREE.AmbientLight(0xffe6e3, .65));
+      const key = new THREE.DirectionalLight(0xffe0d3, 2.4);
+      key.position.set(3, 4, 5);
+      const fill = new THREE.DirectionalLight(0xc0e7f2, .95);
+      fill.position.set(-4, 1, 2);
+      const rim = new THREE.DirectionalLight(0xf5b8c5, 1.45);
+      rim.position.set(1, 3, -4);
+      scene.add(key, fill, rim);
+
+      const pulse = new THREE.Group();
+      scene.add(pulse);
+      const viewDirection = new THREE.Vector3(.26, .12, 1).normalize();
+      let radius = 1.55;
+
+      function fitView(reset = false) {
+        const halfVertical = THREE.MathUtils.degToRad(camera.fov / 2);
+        const halfHorizontal = Math.atan(Math.tan(halfVertical) * camera.aspect);
+        const fit = radius / Math.sin(Math.min(halfVertical, halfHorizontal));
+        controls.minDistance = radius * 1.45;
+        controls.maxDistance = fit * 2.5;
+        if (reset) {
+          camera.position.copy(viewDirection).multiplyScalar(fit);
+        } else if (camera.position.length() < fit) {
+          camera.position.setLength(fit);
+        }
+        controls.update();
+      }
+
+      function mountModel(model) {
+        const bounds = new THREE.Box3().setFromObject(model, true);
+        const size = bounds.getSize(new THREE.Vector3());
+        const longest = Math.max(size.x, size.y, size.z);
+        if (!Number.isFinite(longest) || longest <= 0) throw new Error('Das Modell enthält keine brauchbare Geometrie.');
+
+        const normalized = new THREE.Group();
+        const scale = 2.7 / longest;
+        normalized.scale.setScalar(scale);
+        normalized.position.copy(bounds.getCenter(new THREE.Vector3())).multiplyScalar(-scale);
+        normalized.add(model);
+
+        pulse.clear();
+        pulse.add(normalized);
+        radius = size.length() * scale * .53;
+        fitView(true);
+      }
+
+      function resize() {
+        const { clientWidth: width, clientHeight: height } = viewport;
+        if (!width || !height) return;
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height, false);
+        fitView();
+      }
+
+      mountModel(createSchematic(THREE));
+      resize();
+      new ResizeObserver(resize).observe(viewport);
+      status.textContent = 'Schematisches Herz';
+      help.hidden = false;
+
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+      function updateMotion() {
+        bpm.disabled = reducedMotion.matches;
+        pulseHint.textContent = reducedMotion.matches
+          ? 'Pulsation pausiert · reduzierte Bewegung'
+          : 'Schläge pro Minute im Modell';
+      }
+      updateMotion();
+      reducedMotion.addEventListener('change', updateMotion);
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      const contacts = new Set();
+      let tap = null;
+      canvas.addEventListener('pointerdown', event => {
+        contacts.add(event.pointerId);
+        tap = event.isPrimary && event.button === 0 && contacts.size === 1
+          ? { id: event.pointerId, x: event.clientX, y: event.clientY }
+          : null;
+      });
+      canvas.addEventListener('pointermove', event => {
+        if (tap?.id === event.pointerId && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 6) tap = null;
+      });
+      canvas.addEventListener('pointercancel', event => {
+        contacts.delete(event.pointerId);
+        tap = null;
+      });
+      canvas.addEventListener('pointerup', event => {
+        contacts.delete(event.pointerId);
+        if (tap?.id !== event.pointerId) return;
+        const start = tap;
+        tap = null;
+        if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) return;
+        const rect = canvas.getBoundingClientRect();
+        pointer.set((event.clientX - rect.left) / rect.width * 2 - 1,
+          1 - (event.clientY - rect.top) / rect.height * 2);
+        raycaster.setFromCamera(pointer, camera);
+        const [hit] = raycaster.intersectObject(pulse, true);
+        if (hit) showPart(partForObject(hit.object));
+      });
+
+      let previousTime;
+      let phase = 0;
+      renderer.setAnimationLoop(time => {
+        const delta = Math.min((time - (previousTime ?? time)) / 1000, .1);
+        previousTime = time;
+        if (reducedMotion.matches) {
+          pulse.scale.setScalar(1);
+        } else {
+          phase = (phase + delta * bpm.valueAsNumber / 60) % 1;
+          const contraction = Math.sin(Math.PI * Math.min(phase / .42, 1)) ** 2;
+          pulse.scale.setScalar(1 - .075 * contraction);
+        }
+        controls.update();
+        renderer.render(scene, camera);
+      });
+
+      const draco = new DRACOLoader();
+      draco.setDecoderPath('https://unpkg.com/three@0.180.0/examples/jsm/libs/draco/gltf/');
+      const loader = new GLTFLoader().setDRACOLoader(draco);
+      try {
+        const gltf = await loader.loadAsync('./assets/realistic_human_heart_neshallads.glb');
+        const meshNames = [];
+        gltf.scene.traverse(node => {
+          if (node.isMesh) meshNames.push(node.name || '(ohne Namen)');
+        });
+        console.log('GLB-Mesh-Namen:', meshNames);
+        mountModel(gltf.scene);
+        status.textContent = 'Realistic Human Heart';
+      } catch (error) {
+        console.info('GLB konnte nicht geladen werden. Das Herzschema bleibt sichtbar.', error.message);
+      } finally {
+        draco.dispose();
+      }
+    }
+
+    initScene().catch(error => {
+      status.textContent = '3D-Ansicht nicht verfügbar. Anatomie über die Schaltflächen erkunden.';
+      pulseHint.textContent = 'Pulsation in der 3D-Ansicht verfügbar.';
+      help.hidden = true;
+      bpm.disabled = true;
+      console.warn('3D-Ansicht konnte nicht gestartet werden.', error);
+    });
+  </script>
+</body>
+</html>
