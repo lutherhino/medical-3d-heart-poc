@@ -1,21 +1,15 @@
-# Medical 3D Heart PoC
+# Herzanatomie in 3D
 
-Interaktiver Three.js-Proof-of-Concept zur Herzanatomie. Die Startansicht zeigt **Realistic Human Heart** von **neshallads** im eingebetteten Sketchfab-Viewer (CC-BY). Mit Play startet die interaktive 3D-Ansicht. Über **Three.js-Ansicht** lässt sich das anklickbare Herzschema mit BPM-Regler öffnen. Sobald eine lokale GLB-Datei verfügbar ist, startet der PoC standardmäßig im Three.js-Viewer und lädt das Originalmodell dort mit Pulsation.
+Interaktiver Three.js-PoC für die LMU Health Academy. Der GLTFLoader lädt das Originalmodell aus `assets/realistic_human_heart_neshallads.glb`. Drei nummerierte Lernpunkte markieren den Aortenbogen sowie die Oberflächenregionen beider Ventrikel. Die Lernenden können das Modell drehen, zoomen, die schematische Pulsation zwischen 40 und 160 BPM verändern, sie pausieren und eine Frage zum Lungenkreislauf beantworten.
 
-## Lokal starten
+## Betrieb
 
-```sh
-python3 -m http.server 8000
-```
+Im Projektverzeichnis `python3 -m http.server 8000` starten und http://localhost:8000 öffnen. GitHub Pages veröffentlicht den Root von `main`. Three.js 0.180.0 wird per Import Map über unpkg geladen. Modell, Vorschaubild und Roboto liegen lokal. Ohne WebGL oder bei Ausfall der JavaScript-Module stehen ein gerendertes Standbild, die Strukturliste und die Wissensfrage zur Verfügung. Bei einem isolierten Ladefehler der GLB erscheint ein schematisches Ersatzmodell.
 
-Öffne http://localhost:8000/ in einem Browser mit WebGL 2 und Internetzugang zu sketchfab.com und unpkg.com. Für GitHub Pages wähle unter **Settings → Pages** die Quelle **Deploy from a branch** mit **main** und **/ (root)**.
+## Modell und Gestaltung
 
-## Modell in Three.js laden
+[Realistic Human Heart](https://sketchfab.com/3d-models/realistic-human-heart-3f8072336ce94d18b3d0d055a1ece089) von [neshallads](https://sketchfab.com/neshallads), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Die [GLB-Kopie](https://github.com/sukrit-th/3d-model/blob/HEAD/heart.glb) trägt Modell-ID, Autor und Lizenz in den eingebetteten glTF-Metadaten. Die unveränderte Datei enthält ein texturiertes Oberflächenmesh. Lernpunkte sind auf der Modelloberfläche verankert. Innenräume und Klappen sind nicht segmentiert. Skalierung, Beleuchtung, Markierungen und die didaktisch vereinfachte Pulsation entstehen zur Laufzeit. Das Standbild wurde aus dem Modell gerendert.
 
-1. Lade [Realistic Human Heart](https://sketchfab.com/3d-models/realistic-human-heart-3f8072336ce94d18b3d0d055a1ece089) von neshallads über Sketchfab als GLB herunter.
-2. Lege die Datei als `assets/realistic_human_heart_neshallads.glb` ab.
-3. Prüfe in der Browserkonsole die Mesh-Namen. Für anatomische Treffer kann `partForObject` in `index.html` bei Bedarf um die geprüften Namen ergänzt werden. Bei einem unbenannten oder zusammengefassten Mesh öffnet ein Klick die Herz-Übersicht. Die Anatomie-Schaltflächen bleiben verfügbar.
+Die Oberfläche verwendet Roboto und die Academy-Farben Grün (#047635), Dunkelgrün (#334336) und Hellblau (#41C0EC). [Roboto](https://fontsource.org/fonts/roboto) wird mit der [Fontlizenz](assets/Roboto-Lizenz.txt) ausgeliefert.
 
-Modelllizenz: [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/). Die Darstellung zentriert und skaliert das Modell zur Laufzeit und animiert seine Größe.
-
-Anatomietexte: NHLBI, [Herzanatomie](https://www.nhlbi.nih.gov/health/heart/anatomy) und [Blutfluss](https://www.nhlbi.nih.gov/health/heart/blood-flow).
+Anatomische Grundlagen: NHLBI, [Herzanatomie](https://www.nhlbi.nih.gov/health/heart/anatomy) und [Blutfluss](https://www.nhlbi.nih.gov/health/heart/blood-flow).
