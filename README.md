@@ -1,6 +1,6 @@
 # Medical 3D Heart PoC
 
-Interaktiver Three.js-Proof-of-Concept zur Herzanatomie. Das Modul lädt **Realistic Human Heart** von **neshallads** via Sketchfab (CC-BY). Ein anklickbares Herzschema ist sofort verfügbar. Der BPM-Regler steuert die schematische Pulsation.
+Interaktiver Three.js-Proof-of-Concept zur Herzanatomie. Die Startansicht zeigt **Realistic Human Heart** von **neshallads** im eingebetteten Sketchfab-Viewer (CC-BY). Mit Play startet die interaktive 3D-Ansicht. Über **Three.js-Ansicht** lässt sich das anklickbare Herzschema mit BPM-Regler öffnen. Sobald eine lokale GLB-Datei verfügbar ist, startet der PoC standardmäßig im Three.js-Viewer und lädt das Originalmodell dort mit Pulsation.
 
 ## Lokal starten
 
@@ -8,9 +8,9 @@ Interaktiver Three.js-Proof-of-Concept zur Herzanatomie. Das Modul lädt **Reali
 python3 -m http.server 8000
 ```
 
-Öffne http://localhost:8000/ in einem Browser mit WebGL 2 und Internetzugang zu unpkg.com. Für GitHub Pages wähle unter **Settings → Pages** die Quelle **Deploy from a branch** mit **main** und **/ (root)**.
+Öffne http://localhost:8000/ in einem Browser mit WebGL 2 und Internetzugang zu sketchfab.com und unpkg.com. Für GitHub Pages wähle unter **Settings → Pages** die Quelle **Deploy from a branch** mit **main** und **/ (root)**.
 
-## Modell einbinden
+## Modell in Three.js laden
 
 1. Lade [Realistic Human Heart](https://sketchfab.com/3d-models/realistic-human-heart-3f8072336ce94d18b3d0d055a1ece089) von neshallads über Sketchfab als GLB herunter.
 2. Lege die Datei als `assets/realistic_human_heart_neshallads.glb` ab.

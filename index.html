@@ -35,6 +35,16 @@
       background: radial-gradient(ellipse at 50% 49%, #293842, #10191f 73%);
     }
     #scene { position: absolute; inset: 0; }
+    #original-viewer {
+      position: absolute;
+      inset: var(--embed-top) 0 0;
+      width: 100%;
+      height: calc(100% - var(--embed-top));
+      border: 0;
+    }
+    .viewer { --embed-top: clamp(5rem, 11vw, 8rem); }
+    .view-options h2 { margin-bottom: .6rem; }
+    [hidden] { display: none !important; }
     canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
     canvas:active { cursor: grabbing; }
     .viewer header {
@@ -85,6 +95,7 @@
       aside { border-left: 0; border-top: 1px solid var(--line); gap: 1rem; }
       .frequency { padding-bottom: .85rem; }
       .instructions { padding: .55rem; }
+      .viewer { --embed-top: 4.5rem; }
     }
   </style>
   <script type="importmap">
@@ -99,21 +110,32 @@
 <body>
   <main>
     <section class="viewer" aria-labelledby="viewer-title">
-      <div id="scene"></div>
+      <iframe id="original-viewer"
+        title="Realistic Human Heart von neshallads auf Sketchfab"
+        src="https://sketchfab.com/models/3f8072336ce94d18b3d0d055a1ece089/embed?autostart=0&amp;dnt=1"
+        allow="autoplay; fullscreen" allowfullscreen></iframe>
+      <div id="scene" hidden></div>
       <header>
         <h1 id="viewer-title">Herzanatomie in 3D</h1>
-        <p id="model-status" role="status">3D-Ansicht wird geladen …</p>
+        <p id="model-status" role="status">Originalmodell von neshallads · Sketchfab</p>
       </header>
       <p class="instructions" id="viewer-help" hidden>Ziehen zum Drehen · Scrollen oder aufziehen zum Zoomen · Struktur antippen</p>
     </section>
     <aside aria-labelledby="anatomy-title">
+      <section class="view-options" aria-labelledby="view-title">
+        <h2 id="view-title">3D-Ansicht</h2>
+        <div class="choices" role="group" aria-labelledby="view-title">
+          <button type="button" id="show-original" aria-controls="original-viewer" aria-pressed="true">Originalmodell</button>
+          <button type="button" id="show-three" aria-controls="scene" aria-pressed="false">Three.js-Ansicht</button>
+        </div>
+      </section>
       <section class="frequency" aria-label="Pulsation">
         <div class="frequency-row">
           <label for="bpm">Herzfrequenz</label>
           <output id="bpm-value" for="bpm" aria-live="off">72 BPM</output>
         </div>
         <input id="bpm" type="range" min="40" max="160" value="72" aria-valuetext="72 Schläge pro Minute" disabled>
-        <p class="hint" id="pulse-hint">Schläge pro Minute im Modell</p>
+        <p class="hint" id="pulse-hint">Pulsation in der Three.js-Ansicht verfügbar.</p>
       </section>
       <section>
         <h2 id="anatomy-title">Anatomie</h2>
@@ -149,6 +171,66 @@
     const bpm = document.querySelector('#bpm');
     const bpmValue = document.querySelector('#bpm-value');
     const pulseHint = document.querySelector('#pulse-hint');
+    const originalViewer = document.querySelector('#original-viewer');
+    const viewport = document.querySelector('#scene');
+    const originalButton = document.querySelector('#show-original');
+    const threeButton = document.querySelector('#show-three');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const modelPath = './assets/realistic_human_heart_neshallads.glb';
+    const modelAvailable = fetch(modelPath, { method: 'HEAD' })
+      .then(response => response.ok)
+      .catch(() => false);
+    let activeView = 'original';
+    let selectedViewManually = false;
+    let sceneReady = false;
+    let importedModel = false;
+    let sceneError = false;
+    let scenePromise;
+
+    function updateView() {
+      const showThree = activeView === 'three';
+      originalViewer.hidden = showThree;
+      viewport.hidden = !showThree;
+      originalButton.setAttribute('aria-pressed', String(!showThree));
+      threeButton.setAttribute('aria-pressed', String(showThree));
+      help.hidden = !showThree || !sceneReady;
+      bpm.disabled = !showThree || !sceneReady || reducedMotion.matches;
+      if (!showThree) {
+        status.textContent = 'Originalmodell von neshallads · Sketchfab';
+      } else if (sceneError) {
+        status.textContent = '3D-Ansicht nicht verfügbar. Anatomie über die Schaltflächen erkunden.';
+      } else if (!sceneReady) {
+        status.textContent = 'Three.js-Ansicht wird geladen …';
+      } else {
+        status.textContent = importedModel ? 'Realistic Human Heart · Three.js' : 'Schematisches Herz';
+      }
+
+      pulseHint.textContent = showThree && sceneReady
+        ? (reducedMotion.matches ? 'Pulsation pausiert · reduzierte Bewegung' : 'Schläge pro Minute im Modell')
+        : 'Pulsation in der Three.js-Ansicht verfügbar.';
+    }
+
+    function startScene() {
+      scenePromise ??= initScene().catch(error => {
+        sceneError = true;
+        updateView();
+        console.warn('3D-Ansicht konnte nicht gestartet werden.', error);
+      });
+      return scenePromise;
+    }
+
+    originalButton.addEventListener('click', () => {
+      selectedViewManually = true;
+      activeView = 'original';
+      updateView();
+    });
+    threeButton.addEventListener('click', () => {
+      selectedViewManually = true;
+      activeView = 'three';
+      updateView();
+      startScene();
+    });
+    reducedMotion.addEventListener('change', updateView);
 
     function showPart(part) {
       const [title, description] = anatomy[part];
@@ -210,7 +292,6 @@
         import('three/addons/loaders/GLTFLoader.js'),
         import('three/addons/loaders/DRACOLoader.js')
       ]);
-      const viewport = document.querySelector('#scene');
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(36, 1, .1, 100);
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -283,18 +364,8 @@
       mountModel(createSchematic(THREE));
       resize();
       new ResizeObserver(resize).observe(viewport);
-      status.textContent = 'Schematisches Herz';
-      help.hidden = false;
-
-      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-      function updateMotion() {
-        bpm.disabled = reducedMotion.matches;
-        pulseHint.textContent = reducedMotion.matches
-          ? 'Pulsation pausiert · reduzierte Bewegung'
-          : 'Schläge pro Minute im Modell';
-      }
-      updateMotion();
-      reducedMotion.addEventListener('change', updateMotion);
+      sceneReady = true;
+      updateView();
 
       const raycaster = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
@@ -330,6 +401,10 @@
       let previousTime;
       let phase = 0;
       renderer.setAnimationLoop(time => {
+        if (viewport.hidden) {
+          previousTime = undefined;
+          return;
+        }
         const delta = Math.min((time - (previousTime ?? time)) / 1000, .1);
         previousTime = time;
         if (reducedMotion.matches) {
@@ -343,18 +418,22 @@
         renderer.render(scene, camera);
       });
 
+      if (!(await modelAvailable)) return;
+
       const draco = new DRACOLoader();
       draco.setDecoderPath('https://unpkg.com/three@0.180.0/examples/jsm/libs/draco/gltf/');
       const loader = new GLTFLoader().setDRACOLoader(draco);
       try {
-        const gltf = await loader.loadAsync('./assets/realistic_human_heart_neshallads.glb');
+        const gltf = await loader.loadAsync(modelPath);
         const meshNames = [];
         gltf.scene.traverse(node => {
           if (node.isMesh) meshNames.push(node.name || '(ohne Namen)');
         });
         console.log('GLB-Mesh-Namen:', meshNames);
         mountModel(gltf.scene);
-        status.textContent = 'Realistic Human Heart';
+        importedModel = true;
+        if (!selectedViewManually) activeView = 'three';
+        updateView();
       } catch (error) {
         console.info('GLB konnte nicht geladen werden. Das Herzschema bleibt sichtbar.', error.message);
       } finally {
@@ -362,12 +441,8 @@
       }
     }
 
-    initScene().catch(error => {
-      status.textContent = '3D-Ansicht nicht verfügbar. Anatomie über die Schaltflächen erkunden.';
-      pulseHint.textContent = 'Pulsation in der 3D-Ansicht verfügbar.';
-      help.hidden = true;
-      bpm.disabled = true;
-      console.warn('3D-Ansicht konnte nicht gestartet werden.', error);
+    modelAvailable.then(available => {
+      if (available) startScene();
     });
   </script>
 </body>
